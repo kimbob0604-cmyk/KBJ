@@ -53,6 +53,13 @@ describe('페이지 등록부', () => {
     expect(PAGES.some((p) => /TAM/.test(p.plan))).toBe(false);
   });
 
+  it('위젯 모듈 등록: src/pages 의 진입 파일(p<번호>_<이름>.ts) 13개 전부가 등록돼 있다(손으로 적는 목록 — 빠뜨림 방지, 9 는 ADR 0039)', () => {
+    const files = Object.keys(import.meta.glob('../src/pages/p*_*.ts'));
+    const nums = files.map((f) => Number(/\/p(\d+)_[a-z0-9_]+\.ts$/.exec(f)?.[1])).sort((a, b) => a - b);
+    expect(nums).toEqual(PAGES.map((p) => p.n));
+    expect([...pageLoaders().keys()].sort((a, b) => a - b)).toEqual(nums);
+  });
+
   it('위젯 모듈 찾기: 파일 이름의 번호로(진입 파일만 — 하위 폴더는 진입 파일이 import)', () => {
     const noop = () => Promise.resolve({ mount: () => undefined });
     const m = pageLoaders({
@@ -68,11 +75,6 @@ describe('페이지 등록부', () => {
       '../pages/placeholder.ts': noop,
     });
     expect([...m.keys()].sort((a, b) => a - b)).toEqual([1, 3, 5, 6, 7, 8, 10, 11, 12]);
-  });
-
-  it('빌드 glob 이 페이지 3·5·8·6·7·9·11·12·13 진입 파일도 찾는다(p{1,…,13}_*.ts — 9 는 ADR 0039)', async () => {
-    const src = (await import('../src/app/pages.ts?raw')).default;
-    expect(src).toContain("'../pages/p{1,2,3,4,5,6,7,8,9,10,11,12,13}_*.ts'");
   });
 
   it('P8 페이지 11·12 문구: 개인 기능 — 로그인 전부(자물쇠 personal), 13 운영은 P9(같은 자물쇠)', () => {

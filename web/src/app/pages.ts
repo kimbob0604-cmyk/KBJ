@@ -4,8 +4,8 @@
 // P6 은 7(수출입 — p6_design §6, 진입 p7_trade.ts 탭 틀은 FND).
 // 9(테마·밸류체인)는 사용자 결정(2026-10-15, ADR 0039)으로 stock-dashboard 테마 마스터를 받아 채웠다(단계 표기는 원래 계획
 // 그대로 P5 — mixed: 대테마 분류 공개, 강도·편입 로그인). 위젯 모듈은 src/pages/p<번호>_<이름>.ts
-// (진입 파일 하나 — 하위 폴더 src/pages/p8/** 는 진입 파일이 import 한다) — 아래 glob 이 빌드 때 찾는다. 파일이 아직
-// 없으면 빈 자리로 그린다. P5 의 6 진입 파일은 MAC 이 채웠다.
+// (진입 파일 하나 — 하위 폴더 src/pages/p8/** 는 진입 파일이 import 한다) — 아래 FOUND 에 한 줄씩 등록한다. 등록이
+// 없는 번호는 빈 자리로 그린다. P5 의 6 진입 파일은 MAC 이 채웠다.
 import type { PageModule } from './types';
 
 export type PageTier = 'public' | 'login' | 'mixed';
@@ -132,12 +132,30 @@ export const P9_PAGES: readonly number[] = PAGES.filter((p) => p.phase === 'P9')
 export type PageLoader = () => Promise<PageModule>;
 
 /**
- * 위젯 모듈 찾기 — `src/pages/p1_market.ts` 같은 파일. 빌드 때 정해지므로 없는 파일은 빈 목록이다.
- * 페이지마다 따로 불러온다(처음 보일 때). 번호는 위젯이 있는 단계의 페이지만(P3 1·2·4·10 + P4 5·8 + P5 6·9 + P6 7 + P7 3 +
- * P8 11·12 + P9 13) — 하위
- * 폴더(`src/pages/p8/*.ts`)는 이 glob 에 걸리지 않는다(진입 파일이 import).
+ * 위젯 모듈 찾기 — `src/pages/p1_market.ts` 같은 진입 파일. 페이지마다 따로 불러온다(처음 보일 때). 번호는 위젯이 있는
+ * 단계의 페이지만(P3 1·2·4·10 + P4 5·8 + P5 6·9 + P6 7 + P7 3 + P8 11·12 + P9 13) — 하위 폴더(`src/pages/p8/*.ts`)는
+ * 진입 파일이 import 한다.
+ *
+ * `import.meta.glob(…, { import: 'default' })` 로 찾지 않고 한 줄씩 적는다(2026-12-12 — ADR 0025 갱신): glob 이 만드는
+ * `import(…).then((m) => m.default)` 는 번들러가 어느 export 를 쓰는지 알 수 없어, 진입 모듈이 시험·다른 페이지용으로
+ * 내보낸 것(로그인 그리기 함수 포함) 전부가 공개 번들에 남았다. 구조 분해(`({ default })`)로 받으면 default 에서 닿는
+ * 것만 남는다. 새 진입 파일은 여기에 한 줄 더한다 — test/pager.test.ts 가 `src/pages/p*_*.ts` 와 대조한다.
  */
-const FOUND = import.meta.glob<PageModule>('../pages/p{1,2,3,4,5,6,7,8,9,10,11,12,13}_*.ts', { import: 'default' });
+const FOUND: Record<string, PageLoader> = {
+  '../pages/p1_market.ts': () => import('../pages/p1_market').then(({ default: m }) => m),
+  '../pages/p2_board.ts': () => import('../pages/p2_board').then(({ default: m }) => m),
+  '../pages/p3_diag.ts': () => import('../pages/p3_diag').then(({ default: m }) => m),
+  '../pages/p4_flows.ts': () => import('../pages/p4_flows').then(({ default: m }) => m),
+  '../pages/p5_filings.ts': () => import('../pages/p5_filings').then(({ default: m }) => m),
+  '../pages/p6_macro.ts': () => import('../pages/p6_macro').then(({ default: m }) => m),
+  '../pages/p7_trade.ts': () => import('../pages/p7_trade').then(({ default: m }) => m),
+  '../pages/p8_stock.ts': () => import('../pages/p8_stock').then(({ default: m }) => m),
+  '../pages/p9_themes.ts': () => import('../pages/p9_themes').then(({ default: m }) => m),
+  '../pages/p10_etf.ts': () => import('../pages/p10_etf').then(({ default: m }) => m),
+  '../pages/p11_rules.ts': () => import('../pages/p11_rules').then(({ default: m }) => m),
+  '../pages/p12_journal.ts': () => import('../pages/p12_journal').then(({ default: m }) => m),
+  '../pages/p13_ops.ts': () => import('../pages/p13_ops').then(({ default: m }) => m),
+};
 
 export function pageLoaders(found: Record<string, () => Promise<PageModule>> = FOUND): Map<number, PageLoader> {
   const out = new Map<number, PageLoader>();
