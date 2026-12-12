@@ -43,6 +43,7 @@ ROOT = Path(__file__).resolve().parent.parent
 # fastapi·uvicorn 은 P3(메인 결정 D4)
 RUNTIME_IMPORTS = {
     "bs4",  # P4 공시 원문·주석 표 파싱(beautifulsoup4 — docs/p4_design.md D-P4-20)
+    "certifi",  # ETF 운용사 수집 TLS 문맥(kbj.data.private.etf_issuers.base — 뿌리 CA 묶음 경로)
     "openpyxl",  # P4 dart-report 엑셀 빌더(kbj.reports.dart_excel)
     "defusedxml",
     "exchange_calendars",

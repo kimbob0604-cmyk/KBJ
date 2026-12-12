@@ -353,6 +353,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "beautifulsoup4" },
+    { name = "certifi" },
     { name = "defusedxml" },
     { name = "exchange-calendars" },
     { name = "fastapi" },
@@ -387,6 +388,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "beautifulsoup4", specifier = ">=4.12" },
+    { name = "certifi", specifier = ">=2026.7.22" },
     { name = "defusedxml", specifier = ">=0.7.1" },
     { name = "exchange-calendars", specifier = ">=4.13.2" },
     { name = "fastapi", specifier = ">=0.115" },
