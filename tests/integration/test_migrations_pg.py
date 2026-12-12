@@ -112,6 +112,8 @@ P5_INTRADAY = {
 P8_INTRADAY = {"prv_alerts.watch_quote_slot": "730 days"}
 # cis 30분봉 — 신호 종목 D~D+5 5분봉(0029_stock_minute.sql, chunk 30일)
 CIS_INTRADAY = {"prv_market.stock_bar_5m": "30 days"}
+# 글로벌 프록시 시세 — 5분마다 받는 해외 가격(0030_global_quote.sql, chunk 30일)
+GLOBAL_PROXY = {"prv_market.global_quote": "30 days"}
 P3_TABLES = {
     "prv_board.alltime", "prv_board.label", "prv_board.split_check", "prv_board.stock_day",
     "prv_board.artifact", "prv_market.index_intraday", "prv_market.sector_intraday",
@@ -179,9 +181,10 @@ def test_hypertables_and_chunk_intervals(dsn: str) -> None:
     )
     got = {name: (col, iv) for name, col, iv in ht}
     intraday = set(P3_INTRADAY) | set(P5_INTRADAY) | set(P8_INTRADAY) | set(CIS_INTRADAY)
-    assert set(got) == GX_DAILY | YEARLY | intraday
+    assert set(got) == GX_DAILY | YEARLY | intraday | set(GLOBAL_PROXY)
     assert {got[t] for t in P8_INTRADAY} == {("slot_ts", timedelta(days=7))}
     assert {got[t] for t in CIS_INTRADAY} == {("ts", timedelta(days=30))}
+    assert {got[t] for t in GLOBAL_PROXY} == {("ts", timedelta(days=30))}
     assert {t: iv for t, (_, iv) in got.items() if t in YEARLY} == dict.fromkeys(
         YEARLY, timedelta(days=365)
     )
