@@ -28,6 +28,8 @@ name: CI
 #   test (kbj) 의 `and not legacy` 삭제, canonical 은 모든 그룹이 목표 0 이라 한 단계, public-safety 잡을
 #   public-outputs(scripts/check_public_outputs.py — 레포·공개 사이트·데모 미디어·데모 이미지 입력)로 바꿨다.
 #   새 잡 demo (compose): docker-compose.demo.yml 을 띄워 데모 계정으로 대표 API(scripts/demo_smoke.py)
+# - sim 가시성(2026-12-12): 잡 시한에 끊기면 원인이 안 보이던 것 — 시험 이름·실패 요약·느린 시험·멈춘 자리를 남기고
+#   pytest 단계가 잡 시한보다 먼저 스스로 끊는다(아래 sim 잡 주석)
 
 on:
   push:
@@ -137,9 +139,12 @@ jobs:
     # 변형 6개. 가짜 웹소켓 서버만 127.0.0.1 임의 포트에 뜬다. P3: 장중 1시간 무결측(실제 처리기 + 변형 4)·
     # 하루 운영 확장(test_one_day_p3 — KRX 확정·보드 확정까지 28.5시간). P4: test_one_day_p4(분기 마감 직후
     # 2026-11-16 05:00 ~ 11-17 05:00 — DART 피드 780회·재무·밸류·리포트·알림)
+    # 시한(2026-12-12): 잡 시한 20분에 통째로 끊기면('The operation was canceled') 어느 시험에서 멈췄는지·그때까지의
+    # 실패가 남지 않았다. pytest 단계가 25분에 스스로 끊고(SIGINT — pytest 가 멈춘 자리·실패 요약·junit 을 쓰고 끝난다)
+    # 잡 시한 30분은 바깥 안전망으로만 둔다. 평소 10~17분(러너 편차)
     name: sim (하루 운영 시뮬레이션)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -149,8 +154,26 @@ jobs:
         run: uv sync --frozen
       - name: 한글 폰트 (P5 하루 운영의 flows.report 차트)
         run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-nanum && fc-cache -f
+      # -vv: 시험마다 이름 한 줄(시작할 때 찍힌다 — 끊겨도 어느 시험이었는지 남는다. 기본 -q 는 점뿐이었다)
+      # -rfEx·--durations: 끝에 실패·오류 한 줄 요약과 느린 시험 25개(어디서 시간이 갔는지)
+      # faulthandler_timeout: 시험 하나(모듈 픽스처 포함)가 15분을 넘기면 모든 스레드의 스택을 찍는다(멈춘 자리)
+      # timeout 은 uv 안에서 pytest 만 겨눈다(--foreground — 파이프·셸에 신호가 가지 않게). 시한을 넘기면 종료 코드 124
       - name: pytest tests/sim (장중 하루 판 slow 는 제외 — 수동 `-m slow`)
-        run: uv run pytest tests/sim -m "sim and not slow" -rx
+        run: |
+          ( while sleep 120; do echo "[sim] $(date -u +%H:%M:%S) 도는 중 — ${SECONDS}초 지남"; done ) &
+          heartbeat=$!
+          trap 'pkill -P "$heartbeat" 2>/dev/null; kill "$heartbeat" 2>/dev/null || true' EXIT
+          code=0
+          uv run timeout --foreground --signal=INT --kill-after=60 25m \
+            pytest tests/sim -m "sim and not slow" -vv -rfEx --durations=25 \
+            -o faulthandler_timeout=900 --junitxml="${{ runner.temp }}/kbj-sim.xml" || code=$?
+          if [ "$code" -eq 124 ]; then
+            echo "::error title=sim 시한(25분) 넘김::pytest 를 끊었다 — 돌던 시험 이름과 멈춘 자리(KeyboardInterrupt)는 이 단계 로그 끝"
+          fi
+          exit "$code"
+      - name: 실패·시한 넘김을 주석으로(junit — 끊긴 경우에도 그때까지 끝난 시험이 들어 있다)
+        if: failure()
+        run: uv run python scripts/ci_junit_annotations.py "${{ runner.temp }}/kbj-sim.xml"
 
   web:
     # 프런트(web/ — 묶음 W·W2). node 22.13 이상(eslint 10). 설치 스크립트를 돌리지 않는다(npm ci
