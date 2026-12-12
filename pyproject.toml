@@ -19,6 +19,9 @@ requires-python = ">=3.12,<3.13"
 #   (하한은 옛 legacy 그룹과 같게 잡았다 — 그룹은 P9 WRAP 에 지웠다)
 dependencies = [
     "beautifulsoup4>=4.12",
+    # ETF 운용사 수집의 TLS 검증 문맥(kbj.data.private.etf_issuers.base._ssl — certifi 뿌리 + 공개 중간 CA).
+    # httpx 가 끌어오던 것을 kbj 가 직접 import 하게 돼 직접 선언한다(하한은 지금 uv.lock 에 잠긴 판 — 묵은 CA 묶음 금지)
+    "certifi>=2026.7.22",
     "defusedxml>=0.7.1",
     "exchange-calendars>=4.13.2",
     "fastapi>=0.115",
