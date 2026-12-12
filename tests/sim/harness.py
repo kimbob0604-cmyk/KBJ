@@ -254,9 +254,10 @@ REAL_HANDLERS: Final[dict[str, Handler]] = {
 # 시뮬레이션 처리기 경로에서 부른 것만 기록하는 출처. P5 새 출처(NASDAQ·YAHOO·FRED·
 # TREASURY·NYFED·FF)는 p5 창에서 실제 처리기 + 가짜 서버로 부른다(위 머리말). ANTHROPIC(구루 X
 # 다이제스트)은 사용자 결정(2026-10-13 Q4)으로 뺐다. ETF_ISSUERS 는 P3 실제 처리기가 가짜
-# 운용사로 부른다(p3 창)
+# 운용사로 부른다(p3 창). HYPERLIQUID(global.proxy — 5분마다 24시간 선물, 2026-11-02)는 가짜 서버가
+# 없다 — 처리기 단위 시험(tests/unit/collectors/test_global_proxy.py)이 보고 여기서는 기록만
 OFFLINE_SOURCES: Final = frozenset(
-    {"NASDAQ", "YAHOO", "FRED", "TREASURY", "NYFED", "FF", "ETF_ISSUERS"}
+    {"NASDAQ", "YAHOO", "FRED", "TREASURY", "NYFED", "FF", "ETF_ISSUERS", "HYPERLIQUID"}
 )
 
 # KIS 거래소 구분 파라미터 [실측 필요 — kbj/data/private/kis/datasets.py 머리말: J·NX·UN 추정]
@@ -714,6 +715,16 @@ class SimDay:
                 if due <= floor:
                     break
                 cursor = due - timedelta(minutes=1)
+            # 빠진 날 메우기(schedule.backfill_days — JobRunner._backlog)가 훑는 최근 N일의 회차도
+            # 이미 끝난 것으로 넣는다. 기록이 비어 있으면 스케줄러가 지난 N일을 전부 '빠진 날'로
+            # 보고 다시 띄워, 하루 운영이 아니라 첫 설치 뒤 따라잡기를 시뮬레이션하게 된다(그 동작은
+            # tests/unit/scheduler/test_runner.py 가 본다 — 여기서는 어제까지 정상으로 돈 하루)
+            for back in range(job.schedule.backfill_days, -1, -1):
+                d = day - timedelta(days=back)
+                for t in spec.times_on(d):
+                    at = datetime.combine(d, t, zone)
+                    if at <= before:
+                        self._seed_one(job, at, seen)
 
     def _seed_one(self, job: JobSpec, due: datetime, seen: set[str]) -> None:
         if not holds(
@@ -1628,7 +1639,8 @@ class SimDay:
 
     # ── 결과 보기(시험 편의) ────────────────────────────────────────────────────────────
     def runs_of(self, job: str) -> list[RunRecord]:
-        return self.runs.of(job)
+        """그 작업의 실행 기록(씨앗 기록 제외 — `final_runs` 와 같다)."""
+        return [r for r in self.runs.of(job) if not r.detail.get("seeded")]
 
     def final_runs(self) -> dict[tuple[str, str], RunRecord]:
         """(작업, as_of) → 마지막 시도 기록(씨앗 기록 제외)."""

@@ -123,7 +123,12 @@ def test_closing_brief_once_with_gex_and_diag_lines(day: SimDay) -> None:
         "ops.job_failed",
     }  # fmt: skip
     assert others == set()
-    assert {r.status for r in day.notify_log.rows} == {"sent"}
+    # 전부 발송 — notify.yaml 이 끈 종류(enabled: false — 2026-11-09 운영 알림 3종)만 기록만 남는다
+    want = {
+        r.kind: "sent" if day.notify_config.policy(r.kind).enabled else "suppressed"
+        for r in day.notify_log.rows
+    }
+    assert {(r.kind, r.status) for r in day.notify_log.rows} == set(want.items())
     failed = [r for r in day.notify_log.rows if r.kind == "ops.job_failed"]
     assert len(failed) <= len(DATA_LAG)
     (closing,) = _runs(day, "brief.closing")
